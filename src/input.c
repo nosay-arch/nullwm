@@ -4,7 +4,12 @@ static enum cursor_mode cursor_mode;
 static double grab_x, grab_y;
 static struct wlr_box grab_geom;
 static uint32_t grab_button;
-static bool consumed[KEY_MAX + 1];
+static bool consumed[KEY_CNT];
+
+struct pointer_dev {
+	struct wlr_input_device *dev;
+	struct wl_listener destroy;
+};
 
 /* Cancel an active pointer grab and restore the default cursor. */
 void cancel_grab(void) {
@@ -57,6 +62,15 @@ void resize_mouse(const Arg *arg) {
 	start_grab(focused, CUR_RESIZE);
 }
 
+static void pointer_destroy(struct wl_listener *l, void *data) {
+	struct pointer_dev *pdev = wl_container_of(l, pdev, destroy);
+	(void)data;
+
+	wlr_cursor_detach_input_device(cursor, pdev->dev);
+	wl_list_remove(&pdev->destroy.link);
+	free(pdev);
+}
+
 void input_new(struct wl_listener *l, void *data) {
 	struct wlr_input_device *dev = data;
 	uint32_t caps;
@@ -67,6 +81,7 @@ void input_new(struct wl_listener *l, void *data) {
 		wlr_keyboard_set_keymap(kb, kb_group->keyboard.keymap);
 		wlr_keyboard_group_add_keyboard(kb_group, kb);
 	} else if (dev->type == WLR_INPUT_DEVICE_POINTER) {
+		struct pointer_dev *pdev = ecalloc(1, sizeof(*pdev));
 		if (wlr_input_device_is_libinput(dev)) {
 			struct libinput_device *libinput_dev =
 				wlr_libinput_get_device_handle(dev);
@@ -78,6 +93,9 @@ void input_new(struct wl_listener *l, void *data) {
 					LIBINPUT_CONFIG_DRAG_ENABLED);
 			}
 		}
+		pdev->dev = dev;
+		pdev->destroy.notify = pointer_destroy;
+		wl_signal_add(&dev->events.destroy, &pdev->destroy);
 		wlr_cursor_attach_input_device(cursor, dev);
 	}
 
@@ -137,9 +155,13 @@ void keyboard_key(struct wl_listener *l, void *data) {
 		}
 	}
 
-	if (ev->keycode <= KEY_MAX && (handled || consumed[ev->keycode])) {
-		consumed[ev->keycode] =
-			ev->state == WL_KEYBOARD_KEY_STATE_PRESSED;
+	if (ev->keycode < KEY_CNT) {
+		if (handled || consumed[ev->keycode]) {
+			consumed[ev->keycode] =
+				ev->state == WL_KEYBOARD_KEY_STATE_PRESSED;
+			return;
+		}
+	} else if (handled) {
 		return;
 	}
 
