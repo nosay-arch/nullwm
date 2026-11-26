@@ -77,10 +77,10 @@ struct config {
 	const char *xkb_variant;
 	const char *xkb_options;
 	const char *terminal;
-	const char *modkey;
-	const char *terminal_key;
-	const char *kill_key;
-	const char *quit_key;
+	uint32_t modkey;
+	xkb_keysym_t terminal_key;
+	xkb_keysym_t kill_key;
+	xkb_keysym_t quit_key;
 	uint32_t move_button;
 	uint32_t resize_button;
 };
@@ -101,6 +101,9 @@ extern struct wl_list clients;
 extern struct client *focused;
 extern struct client *grab;
 extern struct config cfg;
+
+// config
+void config_load(void);
 
 // utils
 void die(const char *fmt, ...);
@@ -137,6 +140,7 @@ void resize_mouse(const Arg *arg);
 
 #define CLEANMASK(m) ((m) & ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define UNUSED __attribute__((unused))
 
 #endif
