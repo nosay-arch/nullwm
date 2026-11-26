@@ -33,6 +33,7 @@ void spawn(const Arg *arg) {
 			_exit(1);
 		}
 		if (pid == 0) {
+			signal(SIGCHLD, SIG_DFL);
 			execvp(argv[0], argv);
 			perror(argv[0]);
 			_exit(1);
