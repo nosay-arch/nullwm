@@ -77,31 +77,6 @@ void focus(struct client *c, int lift) {
 	wlr_xdg_toplevel_set_activated(c->xdg->toplevel, 1);
 }
 
-static void xdg_destroy(struct wl_listener *l, void *data) {
-	struct client *c = wl_container_of(l, c, destroy);
-	(void)data;
-
-	if (focused == c)
-		focused = NULL;
-	if (grab == c)
-		cancel_grab();
-	if (c->mapped) {
-		wl_list_remove(&c->link);
-		c->mapped = 0;
-	}
-	if (c->scene) {
-		wlr_scene_node_destroy(&c->scene->node);
-		c->scene = NULL;
-	}
-
-	wl_list_remove(&c->map.link);
-	wl_list_remove(&c->unmap.link);
-	wl_list_remove(&c->commit.link);
-	wl_list_remove(&c->destroy.link);
-	c->xdg->data = NULL;
-	free(c);
-}
-
 static void xdg_unmap(struct wl_listener *l, void *data) {
 	struct client *c = wl_container_of(l, c, unmap);
 	(void)data;
@@ -119,6 +94,22 @@ static void xdg_unmap(struct wl_listener *l, void *data) {
 		c->mapped = 0;
 	}
 	focus(top_client(), 1);
+}
+
+static void xdg_destroy(struct wl_listener *l, void *data) {
+	struct client *c = wl_container_of(l, c, destroy);
+	(void)data;
+
+	if (c->mapped || grab == c || focused == c || c->scene)
+		xdg_unmap(&c->unmap, NULL);
+
+	wl_list_remove(&c->map.link);
+	wl_list_remove(&c->unmap.link);
+	wl_list_remove(&c->commit.link);
+	wl_list_remove(&c->destroy.link);
+	if (c->xdg)
+		c->xdg->data = NULL;
+	free(c);
 }
 
 static void xdg_map(struct wl_listener *l, void *data) {
@@ -140,13 +131,27 @@ static void xdg_map(struct wl_listener *l, void *data) {
 
 static void xdg_commit(struct wl_listener *l, void *data) {
 	struct client *c = wl_container_of(l, c, commit);
+	struct wlr_xdg_toplevel *tl = c->xdg->toplevel;
 	(void)data;
 
-	if (!c->xdg->initial_commit || c->initial_configured)
+	if (!c->xdg->initial_commit) {
+		if (c->mapped && grab != c && c->xdg->geometry.width > 0 && c->xdg->geometry.height > 0) {
+			c->w = c->xdg->geometry.width;
+			c->h = c->xdg->geometry.height;
+		}
+		return;
+	}
+
+	if (c->initial_configured)
 		return;
 
 	c->initial_configured = true;
-	wlr_xdg_toplevel_set_size(c->xdg->toplevel, cfg.def_w, cfg.def_h);
+	if (tl->current.min_width > 0 || tl->current.max_width > 0 ||
+		tl->current.min_height > 0 || tl->current.max_height > 0) {
+		wlr_xdg_toplevel_set_size(tl, 0, 0);
+	} else {
+		wlr_xdg_toplevel_set_size(tl, cfg.def_w, cfg.def_h);
+	}
 }
 
 void xdg_new_toplevel(struct wl_listener *l, void *data) {
@@ -163,5 +168,5 @@ void xdg_new_toplevel(struct wl_listener *l, void *data) {
 	c->commit.notify = xdg_commit;
 	wl_signal_add(&tl->base->surface->events.commit, &c->commit);
 	c->destroy.notify = xdg_destroy;
-	wl_signal_add(&tl->events.destroy, &c->destroy);
+	wl_signal_add(&tl->base->events.destroy, &c->destroy);
 }
