@@ -6,6 +6,7 @@
 
 static struct wlr_output *output;
 static struct wlr_scene_output *scene_output;
+static struct wlr_scene_buffer *bg_node;
 
 struct wall_buffer {
 	struct wlr_buffer base;
@@ -51,12 +52,24 @@ static struct wlr_buffer *wallpaper_buffer(const char *rel) {
 	struct wall_buffer *wb;
 	uint32_t *px = NULL;
 	uint32_t w, h, x, y;
+	int n;
 	FILE *f;
 
-	if (!rel || !home)
+	if (!rel || !*rel)
 		return NULL;
 
-	snprintf(path, sizeof(path), "%s/%s", home, rel);
+	if (rel[0] == '/') {
+		n = snprintf(path, sizeof(path), "%s", rel);
+	} else {
+		if (!home)
+			return NULL;
+		n = snprintf(path, sizeof(path), "%s/%s", home, rel);
+	}
+	if (n < 0 || (size_t)n >= sizeof(path)) {
+		wlr_log(WLR_ERROR, "wallpaper: path too long");
+		return NULL;
+	}
+
 	f = fopen(path, "rb");
 	if (!f) {
 		wlr_log(WLR_ERROR, "wallpaper: cannot open %s", path);
@@ -103,13 +116,21 @@ fail:
 }
 
 static void background_create(void) {
-	struct wlr_buffer *buf = wallpaper_buffer(cfg.wallpaper);
-	struct wlr_scene_buffer *sb;
+	struct wlr_buffer *buf;
 	struct wlr_fbox src;
 	double s;
 
+	if (mon_box.width <= 0 || mon_box.height <= 0)
+		return;
+
+	buf = wallpaper_buffer(cfg.wallpaper);
 	if (!buf)
 		return;
+
+	if (bg_node) {
+		wlr_scene_node_destroy(&bg_node->node);
+		bg_node = NULL;
+	}
 
 	s = MAX((double)mon_box.width / buf->width,
 			(double)mon_box.height / buf->height);
@@ -118,11 +139,11 @@ static void background_create(void) {
 	src.x = (buf->width - src.width) / 2;
 	src.y = (buf->height - src.height) / 2;
 
-	sb = wlr_scene_buffer_create(&scene->tree, buf);
-	wlr_scene_buffer_set_source_box(sb, &src);
-	wlr_scene_buffer_set_dest_size(sb, mon_box.width, mon_box.height);
-	wlr_scene_node_set_position(&sb->node, mon_box.x, mon_box.y);
-	wlr_scene_node_lower_to_bottom(&sb->node);
+	bg_node = wlr_scene_buffer_create(&scene->tree, buf);
+	wlr_scene_buffer_set_source_box(bg_node, &src);
+	wlr_scene_buffer_set_dest_size(bg_node, mon_box.width, mon_box.height);
+	wlr_scene_node_set_position(&bg_node->node, mon_box.x, mon_box.y);
+	wlr_scene_node_lower_to_bottom(&bg_node->node);
 	wlr_buffer_drop(buf);
 }
 
@@ -136,9 +157,21 @@ static void output_frame(struct wl_listener *l, void *data) {
 }
 
 static void output_destroy(struct wl_listener *l, void *data) {
+	struct wlr_output *o = data;
 	(void)l;
-	(void)data;
-	wl_display_terminate(dpy);
+
+	if (o == output) {
+		if (bg_node) {
+			wlr_scene_node_destroy(&bg_node->node);
+			bg_node = NULL;
+		}
+		if (scene_output) {
+			wlr_scene_output_destroy(scene_output);
+			scene_output = NULL;
+		}
+		wlr_output_layout_remove(layout, o);
+		output = NULL;
+	}
 }
 
 void output_new(struct wl_listener *l, void *data) {
