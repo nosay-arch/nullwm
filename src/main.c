@@ -73,7 +73,7 @@ int main(void) {
 	if (!alloc)
 		die("wlr_allocator_autocreate failed");
 
-	wlr_compositor_create(dpy, 6, drw);
+	wlr_compositor_create(dpy, MIN(6, WL_COMPOSITOR_INTERFACE.version), drw);
 	wlr_subcompositor_create(dpy);
 	wlr_data_device_manager_create(dpy);
 	layout = wlr_output_layout_create(dpy);
@@ -144,7 +144,14 @@ int main(void) {
 		die("wlr_backend_start failed");
 
 	wl_display_run(dpy);
+
 	wl_display_destroy_clients(dpy);
+	wlr_scene_node_destroy(&scene->tree.node);
+	wlr_xcursor_manager_destroy(cursor_mgr);
+	wlr_cursor_destroy(cursor);
+	wlr_keyboard_group_destroy(kb_group);
+	wlr_allocator_destroy(alloc);
+	wlr_renderer_destroy(drw);
 	wl_display_destroy(dpy);
 	return 0;
 }
