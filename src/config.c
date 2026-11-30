@@ -34,6 +34,16 @@ static uint32_t env_mod(const char *name) {
 	return WLR_MODIFIER_ALT;
 }
 
+static uint32_t env_button(const char *name, uint32_t fallback) {
+	switch (env_int(name, 0, 1, 0x2ff)) {
+	case 0: return fallback;
+	case 1: return BTN_LEFT;
+	case 2: return BTN_MIDDLE;
+	case 3: return BTN_RIGHT;
+	default: return (uint32_t)env_int(name, 0, 1, 0x2ff);	
+	}
+}
+
 static xkb_keysym_t env_keysym(const char *name, xkb_keysym_t fallback) {
 	const char *value = getenv(name);
 	xkb_keysym_t sym;
@@ -44,27 +54,29 @@ static xkb_keysym_t env_keysym(const char *name, xkb_keysym_t fallback) {
 	return sym == XKB_KEY_NoSymbol ? fallback : sym;
 }
 
+struct config cfg;
+
 /* Load defaults first, then replace them with valid environment values. */
 void config_load(void) {
-	cfg.def_w = env_int("QQQWM_DEF_W", 800, 100, 10000);
-	cfg.def_h = env_int("QQQWM_DEF_H", 600, 80, 10000);
-	cfg.min_w = env_int("QQQWM_MIN_W", 100, 1, 10000);
-	cfg.min_h = env_int("QQQWM_MIN_H", 80, 1, 10000);
-	cfg.repeat_rate = env_int("QQQWM_REPEAT_RATE", 25, 0, 1000);
-	cfg.repeat_delay = env_int("QQQWM_REPEAT_DELAY", 600, 0, 10000);
-	cfg.cursor_size = env_int("QQQWM_CURSOR_SIZE", 24, 1, 512);
-	cfg.cursor_theme = env_str("QQQWM_CURSOR_THEME", NULL);
-	cfg.wallpaper = env_str("QQQWM_WALLPAPER", ".config/wall.ff");
-	cfg.xkb_rules = env_str("QQQWM_XKB_RULES", NULL);
-	cfg.xkb_model = env_str("QQQWM_XKB_MODEL", NULL);
-	cfg.xkb_layout = env_str("QQQWM_XKB_LAYOUT", "us,ru");
-	cfg.xkb_variant = env_str("QQQWM_XKB_VARIANT", NULL);
-	cfg.xkb_options = env_str("QQQWM_XKB_OPTIONS", "grp:alt_shift_toggle");
-	cfg.terminal = env_str("QQQWM_TERMINAL", "foot");
-	cfg.modkey = env_mod("QQQWM_MODKEY");
-	cfg.terminal_key = env_keysym("QQQWM_KEY_TERMINAL", XKB_KEY_Return);
-	cfg.kill_key = env_keysym("QQQWM_KEY_KILL", XKB_KEY_q);
-	cfg.quit_key = env_keysym("QQQWM_KEY_QUIT", XKB_KEY_e);
-	cfg.move_button = (uint32_t)env_int("QQQWM_BUTTON_MOVE", BTN_LEFT, 1, 255);
-	cfg.resize_button = (uint32_t)env_int("QQQWM_BUTTON_RESIZE", BTN_RIGHT, 1, 255);
+	cfg.def_w         = env_int("QQQWM_DEF_W", 800, 100, 10000);
+	cfg.def_h         = env_int("QQQWM_DEF_H", 600, 80, 10000);
+	cfg.min_w         = env_int("QQQWM_MIN_W", 100, 1, 10000);
+	cfg.min_h         = env_int("QQQWM_MIN_H", 80, 1, 10000);
+	cfg.repeat_rate   = env_int("QQQWM_REPEAT_RATE", 25, 0, 1000);
+	cfg.repeat_delay  = env_int("QQQWM_REPEAT_DELAY", 600, 0, 10000);
+	cfg.cursor_size   = env_int("QQQWM_CURSOR_SIZE", 24, 1, 512);
+	cfg.cursor_theme  = env_str("QQQWM_CURSOR_THEME", NULL);
+	cfg.wallpaper     = env_str("QQQWM_WALLPAPER", ".config/wall.ff");
+	cfg.xkb_rules     = env_str("QQQWM_XKB_RULES", NULL);
+	cfg.xkb_model     = env_str("QQQWM_XKB_MODEL", NULL);
+	cfg.xkb_layout    = env_str("QQQWM_XKB_LAYOUT", "us,ru");
+	cfg.xkb_variant   = env_str("QQQWM_XKB_VARIANT", NULL);
+	cfg.xkb_options   = env_str("QQQWM_XKB_OPTIONS", "grp:alt_shift_toggle");
+	cfg.terminal      = env_str("QQQWM_TERMINAL", "foot");
+	cfg.modkey        = env_mod("QQQWM_MODKEY");
+	cfg.terminal_key  = env_keysym("QQQWM_KEY_TERMINAL", XKB_KEY_Return);
+	cfg.kill_key      = env_keysym("QQQWM_KEY_KILL", XKB_KEY_q);
+	cfg.quit_key      = env_keysym("QQQWM_KEY_QUIT", XKB_KEY_e);
+	cfg.move_button   = env_button("QQQWM_BUTTON_MOVE", BTN_LEFT);
+	cfg.resize_button = env_button("QQQWM_BUTTON_RESIZE", BTN_RIGHT);
 }

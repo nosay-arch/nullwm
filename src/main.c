@@ -73,7 +73,7 @@ int main(void) {
 	if (!alloc)
 		die("wlr_allocator_autocreate failed");
 
-	wlr_compositor_create(dpy, MIN(6, WL_COMPOSITOR_INTERFACE.version), drw);
+	wlr_compositor_create(dpy, 6, drw);
 	wlr_subcompositor_create(dpy);
 	wlr_data_device_manager_create(dpy);
 	layout = wlr_output_layout_create(dpy);
